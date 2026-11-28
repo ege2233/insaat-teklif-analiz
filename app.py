@@ -51,28 +51,11 @@ if st.button("🚀 Teklifleri Analiz Et ve Karşılaştır", type="primary", use
                         api_key=api_key,
                         default_headers={"HTTP-Referer": "https://streamlit.app", "X-Title": "Insaat Teklif AI"}
                     )
-                    yedek_modeller = [
-                        "google/gemma-3-27b-it:free",
-                        "qwen/qwen3-coder:free",
-                        "mistralai/mistral-small-3.1-24b-instruct:free",
-                        "meta-llama/llama-3.2-3b-instruct:free"
-                    ]
-                    sonuc = None
-                    son_hata = ""
-                    for m_id in yedek_modeller:
-                        try:
-                            completion = client.chat.completions.create(
-                                model=m_id,
-                                messages=[{"role": "user", "content": prompt}],
-                            )
-                            sonuc = completion.choices.message.content
-                            if sonuc:
-                                break
-                        except Exception as err:
-                            son_hata = str(err)
-                            continue
-                    if not sonuc:
-                        raise Exception(f"Tüm ücretsiz modeller denendi, son hata: {son_hata}")
+                    completion = client.chat.completions.create(
+                        model="openrouter/free",
+                        messages=[{"role": "user", "content": prompt}],
+                    )
+                    sonuc = completion.choices[0].message.content
                 else:
                     client = genai.Client(api_key=api_key)
                     response = client.models.generate_content(
