@@ -47,15 +47,33 @@ if st.button("🚀 Teklifleri Analiz Et ve Karşılaştır", type="primary", use
                 """
                 if "OpenRouter" in saglayici:
                     client = OpenAI(
-                        base_url="https://openrouter.ai",
+                        base_url="https://openrouter.ai/api/v1",
                         api_key=api_key,
                         default_headers={"HTTP-Referer": "https://streamlit.app", "X-Title": "Insaat Teklif AI"}
                     )
-                    completion = client.chat.completions.create(
-                        model="openrouter/free",
-                        messages=[{"role": "user", "content": prompt}],
-                    )
-                    sonuc = completion.choices[0].message.content
+                    aktif_modeller = [
+                        "nvidia/nemotron-3-ultra-550b-a55b:free",
+                        "google/gemma-4-31b-it:free",
+                        "nvidia/nemotron-3.5-lightning:free",
+                        "google/gemma-4-26b-a4b-it:free",
+                        "openrouter/free"
+                    ]
+                    sonuc = None
+                    son_hata = ""
+                    for m_id in aktif_modeller:
+                        try:
+                            completion = client.chat.completions.create(
+                                model=m_id,
+                                messages=[{"role": "user", "content": prompt}],
+                            )
+                            sonuc = completion.choices[0].message.content
+                            if sonuc:
+                                break
+                        except Exception as err:
+                            son_hata = str(err)
+                            continue
+                    if not sonuc:
+                        raise Exception(f"Hata detayı: {son_hata}")
                 else:
                     client = genai.Client(api_key=api_key)
                     response = client.models.generate_content(
