@@ -1,6 +1,6 @@
 import streamlit as st
 from google import genai
-from google.genai import types
+from openai import OpenAI
 
 st.set_page_config(page_title="İnşaat Teklif & Maliyet Analizörü AI", page_icon="🏗️", layout="wide")
 
@@ -9,10 +9,10 @@ st.markdown("Farklı tedarikçilerden gelen karmaşık teklifleri; **KDV, nakliy
 
 with st.sidebar:
     st.header("⚙️ Sistem Ayarları")
-    api_key = st.text_input("Google Gemini API Anahtarınız:", type="password", help="Google AI Studio'dan aldığınız ücretsiz anahtarı girin.")
+    saglayici = st.radio("Yapay Zeka Sağlayıcısı:", ["OpenRouter (Hızlı & Kesintisiz)", "Google Gemini"])
+    api_key = st.text_input("API Anahtarınız:", type="password", help="Seçtiğiniz sağlayıcının ücretsiz API anahtarını girin.")
     faiz_orani = st.number_input("Aylık Finansman / Vade Maliyeti (%)", min_value=0.0, max_value=20.0, value=4.0, step=0.5)
-    secilen_model = st.selectbox("Yapay Zeka Motoru", ["gemini-2.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-pro"])
-    st.info("💡 Eğer bir motorda yoğunluk olursa buradan diğer motoru seçebilirsiniz.")
+    st.info("💡 Vadeli tekliflerin bugünkü net nakit değerini (NPV) hesaplamak için aylık finansman oranı kullanılır.")
 
 col1, col2 = st.columns(2)
 
@@ -25,19 +25,18 @@ teklif_3 = st.text_area("📄 3. Tedarikçi / Taşeron Teklifi (İsteğe Bağlı
 
 if st.button("🚀 Teklifleri Analiz Et ve Karşılaştır", type="primary", use_container_width=True):
     if not api_key:
-        st.error("Lütfen sol menüden Google Gemini API Anahtarınızı girin.")
+        st.error("Lütfen sol menüden API Anahtarınızı girin.")
     elif not teklif_1 or not teklif_2:
         st.warning("Lütfen karşılaştırma yapmak için en az 2 teklif metni girin.")
     else:
-        with st.spinner(f"{secilen_model} motoru ile analiz yapılıyor..."):
+        with st.spinner("Yapay zeka gizli maliyetleri, KDV ve vade farklarını hesaplıyor..."):
             try:
-                client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=25000))
                 prompt = f"""
-                Sen uzman bir inşaat satın alma müdürü ve finansal analistsin. Aşağıdaki tedarikçi tekliflerini analiz et.
+                Sen uzman bir inşaat satın alma müdürü ve finansal analistsin. Aşağıdaki tedarikçi tekliflerini Türkçe olarak analiz et.
                 Aylık finansman/vade maliyeti oranı: %{faiz_orani}.
                 
                 Görevlerin:
-                1. Her teklifin KDV dahil toplam tutarını, varsa eksik nakliye/montaj maliyetlerini ve ödeme vadesine göre 'Bugünkü Net Nakit Maliyetini (NPV)' hesapla.
+                1. Her teklifin KDV dahil toplam tutarını, varsa eksik nakliye/montaj maliyetlerini ve ödeme vadesine göre 'Bugünkü Net Nakit Maliyetini (NPV)' adım adım hesapla.
                 2. Tüm teklifleri yan yana kıyaslayan net bir Markdown tablosu oluştur.
                 3. Tekliflerdeki gizli riskleri veya eksik şartları (örneğin 'nakliye hariç', 'indirme işçiliği hariç', 'kur farkı yansıtılır' gibi tuzakları) tek tek uyar.
                 4. Yönetici Özeti olarak hangi firmanın neden seçilmesi gerektiğini ve seçilen teklifin şirkete kaç TL net tasarruf sağlayacağını rakamlarla açıkla.
@@ -46,11 +45,25 @@ if st.button("🚀 Teklifleri Analiz Et ve Karşılaştır", type="primary", use
                 Teklif 2: {teklif_2}
                 Teklif 3: {teklif_3}
                 """
-                response = client.models.generate_content(
-                    model=secilen_model,
-                    contents=prompt
-                )
+                if "OpenRouter" in saglayici:
+                    client = OpenAI(
+                        base_url="https://openrouter.ai",
+                        api_key=api_key,
+                    )
+                    completion = client.chat.completions.create(
+                        model="meta-llama/llama-3.3-70b-instruct:free",
+                        messages=[{"role": "user", "content": prompt}],
+                    )
+                    sonuc = completion.choices[0].message.content
+                else:
+                    client = genai.Client(api_key=api_key)
+                    response = client.models.generate_content(
+                        model="gemini-3.5-flash-lite",
+                        contents=prompt
+                    )
+                    sonuc = response.text
+
                 st.success("✅ Analiz Tamamlandı!")
-                st.markdown(response.text)
+                st.markdown(sonuc)
             except Exception as e:
-                st.error(f"Bağlantı veya yoğunluk hatası: {e}. Lütfen sol menüden farklı bir 'Yapay Zeka Motoru' seçip tekrar deneyin.")
+                st.error(f"Bir hata oluştu: {e}")
