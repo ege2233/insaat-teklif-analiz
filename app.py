@@ -1,7 +1,6 @@
 import streamlit as st
 from google import genai
 from openai import OpenAI
-import requests
 
 st.set_page_config(page_title="İnşaat Teklif & Maliyet Analizörü AI", page_icon="🏗️", layout="wide")
 
@@ -10,7 +9,7 @@ st.markdown("Farklı tedarikçilerden gelen karmaşık teklifleri; **KDV, nakliy
 
 with st.sidebar:
     st.header("⚙️ Sistem Ayarları")
-    saglayici = st.radio("Yapay Zeka Sağlayıcısı:", ["OpenRouter (Hızlı & Kesintisiz)", "Google Gemini"])
+    saglayici = st.radio("Yapay Zeka Sağlayıcısı:", ["OpenRouter (Ücretsiz Modeller)", "Google Gemini"])
     api_key = st.text_input("API Anahtarınız:", type="password", help="Seçtiğiniz sağlayıcının ücretsiz API anahtarını girin.")
     faiz_orani = st.number_input("Aylık Finansman / Vade Maliyeti (%)", min_value=0.0, max_value=20.0, value=4.0, step=0.5)
     st.info("💡 Vadeli tekliflerin bugünkü net nakit değerini (NPV) hesaplamak için aylık finansman oranı kullanılır.")
@@ -47,32 +46,37 @@ if st.button("🚀 Teklifleri Analiz Et ve Karşılaştır", type="primary", use
                 Teklif 3: {teklif_3}
                 """
                 if "OpenRouter" in saglayici:
-                    # O an aktif olan ücretsiz modelleri otomatik bulur
-                    res = requests.get("https://openrouter.ai").json()
-                    ucretsiz_modeller = [m["id"] for m in res.get("data", []) if ":free" in m["id"]]
-                    
                     client = OpenAI(
                         base_url="https://openrouter.ai",
                         api_key=api_key,
+                        default_headers={"HTTP-Referer": "https://streamlit.app", "X-Title": "Insaat Teklif AI"}
                     )
+                    yedek_modeller = [
+                        "google/gemma-3-27b-it:free",
+                        "qwen/qwen3-coder:free",
+                        "mistralai/mistral-small-3.1-24b-instruct:free",
+                        "meta-llama/llama-3.2-3b-instruct:free"
+                    ]
                     sonuc = None
-                    for m_id in ucretsiz_modeller[:5]:
+                    son_hata = ""
+                    for m_id in yedek_modeller:
                         try:
                             completion = client.chat.completions.create(
                                 model=m_id,
                                 messages=[{"role": "user", "content": prompt}],
                             )
-                            sonuc = completion.choices[0].message.content
+                            sonuc = completion.choices.message.content
                             if sonuc:
                                 break
-                        except Exception:
+                        except Exception as err:
+                            son_hata = str(err)
                             continue
                     if not sonuc:
-                        raise Exception("Ücretsiz modeller şu an yoğun veya OpenRouter Settings -> Privacy sayfasından 'Enable free endpoints' izni açılmamış.")
+                        raise Exception(f"Tüm ücretsiz modeller denendi, son hata: {son_hata}")
                 else:
                     client = genai.Client(api_key=api_key)
                     response = client.models.generate_content(
-                        model="gemini-3.5-flash-lite",
+                        model="gemini-3.8-flash",
                         contents=prompt
                     )
                     sonuc = response.text
