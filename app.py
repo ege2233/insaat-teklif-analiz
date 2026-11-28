@@ -47,7 +47,7 @@ if st.button("🚀 Teklifleri Analiz Et ve Karşılaştır", type="primary", use
                 """
                 if "OpenRouter" in saglayici:
                     client = OpenAI(
-                        base_url="https://openrouter.ai",
+                        base_url="https://openrouter.ai/api/v1",
                         api_key=api_key,
                         default_headers={"HTTP-Referer": "https://streamlit.app", "X-Title": "Insaat Teklif AI"}
                     )
@@ -66,7 +66,7 @@ if st.button("🚀 Teklifleri Analiz Et ve Karşılaştır", type="primary", use
                                 model=m_id,
                                 messages=[{"role": "user", "content": prompt}],
                             )
-                            sonuc = completion.choices.message.content
+                            sonuc = completion.choices[0].message.content
                             if sonuc:
                                 break
                         except Exception as err:
