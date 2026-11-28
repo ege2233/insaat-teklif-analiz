@@ -45,7 +45,7 @@ if st.button("🚀 Teklifleri Analiz Et ve Karşılaştır", type="primary", use
                 Teklif 3: {teklif_3}
                 """
                 response = client.models.generate_content(
-                    model="gemini-2.5-flash",
+                    model="gemini-3.8-flash",
                     contents=prompt
                 )
                 st.success("✅ Analiz Tamamlandı!")
