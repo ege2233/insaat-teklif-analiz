@@ -51,7 +51,7 @@ if st.button("🚀 Teklifleri Analiz Et ve Karşılaştır", type="primary", use
                         api_key=api_key,
                     )
                     completion = client.chat.completions.create(
-                        model="meta-llama/llama-3.3-70b-instruct:free",
+                        model="openrouter/free",
                         messages=[{"role": "user", "content": prompt}],
                     )
                     sonuc = completion.choices[0].message.content
