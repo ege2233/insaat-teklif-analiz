@@ -47,20 +47,20 @@ if st.button("🚀 Teklifleri Analiz Et ve Karşılaştır", type="primary", use
                 """
                 if "OpenRouter" in saglayici:
                     client = OpenAI(
-                        base_url="https://openrouter.ai/api/v1",
+                        base_url="https://openrouter.ai",
                         api_key=api_key,
+                        timeout=15.0,
                         default_headers={"HTTP-Referer": "https://streamlit.app", "X-Title": "Insaat Teklif AI"}
                     )
-                    aktif_modeller = [
-                        "nvidia/nemotron-3-ultra-550b-a55b:free",
-                        "google/gemma-4-31b-it:free",
+                    hizli_modeller = [
                         "nvidia/nemotron-3.5-lightning:free",
                         "google/gemma-4-26b-a4b-it:free",
+                        "google/gemma-4-31b-it:free",
                         "openrouter/free"
                     ]
                     sonuc = None
                     son_hata = ""
-                    for m_id in aktif_modeller:
+                    for m_id in hizli_modeller:
                         try:
                             completion = client.chat.completions.create(
                                 model=m_id,
