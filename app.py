@@ -1,5 +1,6 @@
 import streamlit as st
 from google import genai
+import time
 
 st.set_page_config(page_title="İnşaat Teklif & Maliyet Analizörü AI", page_icon="🏗️", layout="wide")
 
@@ -28,27 +29,39 @@ if st.button("🚀 Teklifleri Analiz Et ve Karşılaştır", type="primary", use
         st.warning("Lütfen karşılaştırma yapmak için en az 2 teklif metni girin.")
     else:
         with st.spinner("Yapay zeka gizli maliyetleri, KDV ve vade farklarını hesaplıyor..."):
-            try:
-                client = genai.Client(api_key=api_key)
-                prompt = f"""
-                Sen uzman bir inşaat satın alma müdürü ve finansal analistsin. Aşağıdaki tedarikçi tekliflerini analiz et.
-                Aylık finansman/vade maliyeti oranı: %{faiz_orani}.
-                
-                Görevlerin:
-                1. Her teklifin KDV dahil toplam tutarını, varsa eksik nakliye/montaj maliyetlerini ve ödeme vadesine göre 'Bugünkü Net Nakit Maliyetini (NPV)' hesapla.
-                2. Tüm teklifleri yan yana kıyaslayan net bir Markdown tablosu oluştur.
-                3. Tekliflerdeki gizli riskleri veya eksik şartları (örneğin 'nakliye hariç', 'indirme işçiliği hariç', 'kur farkı yansıtılır' gibi tuzakları) tek tek uyar.
-                4. Yönetici Özeti olarak hangi firmanın neden seçilmesi gerektiğini ve seçilen teklifin şirkete kaç TL net tasarruf sağlayacağını rakamlarla açıkla.
+            client = genai.Client(api_key=api_key)
+            prompt = f"""
+            Sen uzman bir inşaat satın alma müdürü ve finansal analistsin. Aşağıdaki tedarikçi tekliflerini analiz et.
+            Aylık finansman/vade maliyeti oranı: %{faiz_orani}.
+            
+            Görevlerin:
+            1. Her teklifin KDV dahil toplam tutarını, varsa eksik nakliye/montaj maliyetlerini ve ödeme vadesine göre 'Bugünkü Net Nakit Maliyetini (NPV)' hesapla.
+            2. Tüm teklifleri yan yana kıyaslayan net bir Markdown tablosu oluştur.
+            3. Tekliflerdeki gizli riskleri veya eksik şartları (örneğin 'nakliye hariç', 'indirme işçiliği hariç', 'kur farkı yansıtılır' gibi tuzakları) tek tek uyar.
+            4. Yönetici Özeti olarak hangi firmanın neden seçilmesi gerektiğini ve seçilen teklifin şirkete kaç TL net tasarruf sağlayacağını rakamlarla açıkla.
 
-                Teklif 1: {teklif_1}
-                Teklif 2: {teklif_2}
-                Teklif 3: {teklif_3}
-                """
-                response = client.models.generate_content(
-                    model="gemini-3.8-flash",
-                    contents=prompt
-                )
-                st.success("✅ Analiz Tamamlandı!")
-                st.markdown(response.text)
-            except Exception as e:
-                st.error(f"Bir hata oluştu: {e}")
+            Teklif 1: {teklif_1}
+            Teklif 2: {teklif_2}
+            Teklif 3: {teklif_3}
+            """
+            modeller = ["gemini-3.8-flash", "gemini-2.5-flash-lite", "gemini-3.8-pro"]
+            basarili = False
+            son_hata = ""
+            
+            for model_adi in modeller:
+                try:
+                    response = client.models.generate_content(
+                        model=model_adi,
+                        contents=prompt
+                    )
+                    st.success("✅ Analiz Tamamlandı!")
+                    st.markdown(response.text)
+                    basarili = True
+                    break
+                except Exception as e:
+                    son_hata = str(e)
+                    time.sleep(1)
+                    continue
+            
+            if not basarili:
+                st.warning("Sunucularda anlık yoğunluk var, lütfen 5 saniye sonra tekrar butona basın.")
