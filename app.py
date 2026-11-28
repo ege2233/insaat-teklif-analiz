@@ -1,6 +1,7 @@
 import streamlit as st
 from google import genai
 from openai import OpenAI
+import requests
 
 st.set_page_config(page_title="İnşaat Teklif & Maliyet Analizörü AI", page_icon="🏗️", layout="wide")
 
@@ -46,15 +47,28 @@ if st.button("🚀 Teklifleri Analiz Et ve Karşılaştır", type="primary", use
                 Teklif 3: {teklif_3}
                 """
                 if "OpenRouter" in saglayici:
+                    # O an aktif olan ücretsiz modelleri otomatik bulur
+                    res = requests.get("https://openrouter.ai").json()
+                    ucretsiz_modeller = [m["id"] for m in res.get("data", []) if ":free" in m["id"]]
+                    
                     client = OpenAI(
                         base_url="https://openrouter.ai",
                         api_key=api_key,
                     )
-                    completion = client.chat.completions.create(
-                        model="openrouter/free",
-                        messages=[{"role": "user", "content": prompt}],
-                    )
-                    sonuc = completion.choices[0].message.content
+                    sonuc = None
+                    for m_id in ucretsiz_modeller[:5]:
+                        try:
+                            completion = client.chat.completions.create(
+                                model=m_id,
+                                messages=[{"role": "user", "content": prompt}],
+                            )
+                            sonuc = completion.choices[0].message.content
+                            if sonuc:
+                                break
+                        except Exception:
+                            continue
+                    if not sonuc:
+                        raise Exception("Ücretsiz modeller şu an yoğun veya OpenRouter Settings -> Privacy sayfasından 'Enable free endpoints' izni açılmamış.")
                 else:
                     client = genai.Client(api_key=api_key)
                     response = client.models.generate_content(
